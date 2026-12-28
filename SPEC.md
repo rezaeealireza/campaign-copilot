@@ -644,7 +644,7 @@ scripts/serve-out.mjs  Static preview server honoring NEXT_PUBLIC_BASE_PATH
   reject; retry; stop; start over; mode dialog validation and memory-only key; model text rendered
   literally (e.g. `<img onerror>` appears as text, never as HTML). Mock `MockAgent` with zero-delay
   sleep or deterministic scripted clients.
-- **E2E (Playwright, Chromium, built static export served under basePath):** happy path through
+- **E2E (Playwright on Chromium via Google Chrome `channel: "chrome"`, built static export served under basePath):** happy path through
   approve; error example → retry → approve; edit/save revision → reject; stop → start over; keyboard
   navigation and focus movement at key transitions; dark/light theme; 360px no horizontal overflow;
   automated axe scan for critical/serious issues on idle, approval, and launched views.
@@ -773,11 +773,13 @@ Each criterion is demonstrable in the UI and/or covered by an automated test.
 - Workflow (`.github/workflows/deploy.yml`): triggers `push` to `main`, `pull_request`, and
   `workflow_dispatch`; minimal permissions; concurrency group cancels stale runs. **Verify job**
   (all pushes/PRs): checkout, install pnpm + Node LTS, `pnpm install --frozen-lockfile`, lint, type
-  check, unit/component tests, production build with Pages base path, install Chromium, Playwright
-  E2E. **Deploy job:** `needs: verify`, only `push` on `main`, `github-pages` environment,
-  `pages: write` + `id-token: write`, uploads `out/` and deploys via official Pages actions. No
-  deploy on failed or cancelled verification. Action versions are checked against current official
-  docs in Phase 2 and pinned there.
+  check, unit/component tests, production build with the Pages base path, Playwright E2E using the
+  preinstalled Google Chrome (`channel: "chrome"`). **Deploy job:** `needs: verify`, only `push` on
+  `main`, `github-pages` environment, `pages: write` + `id-token: write`, uploads `out/` and
+  deploys via official Pages actions. No deploy on failed or cancelled verification. Action
+  versions were checked against current official docs in Phase 2 and pinned there
+  (`checkout@v7`, `pnpm/action-setup@v6`, `setup-node@v7`, `configure-pages@v6`,
+  `upload-pages-artifact@v5`, `deploy-pages@v5`).
 - One-time repository setup (owner): Settings → Pages → Build and deployment → Source =
   **GitHub Actions**; then push `main`. No secrets are required. The optional live adapter needs no
   CI configuration; users enter their own endpoint/key at runtime.

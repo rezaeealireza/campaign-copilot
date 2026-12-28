@@ -39,13 +39,17 @@ Package manager: **pnpm** (never commit `package-lock.json` or `yarn.lock`). Nod
 | `pnpm typecheck` | `tsc --noEmit` with strict settings. |
 | `pnpm test` | Vitest run (unit + component tests). |
 | `pnpm test:watch` | Vitest watch mode. |
-| `pnpm test:e2e` | Playwright E2E against the built static export (run `pnpm build` first or use `pnpm verify`). |
-| `pnpm verify` | Full local gate: lint → typecheck → unit/component → build → E2E. |
-| `pnpm exec playwright install chromium` | One-time browser install for E2E. |
+| `pnpm test:e2e` | Build the static export, then run Playwright E2E against it. |
+| `pnpm verify` | Full local gate: lint → typecheck → unit/component → test:e2e (build + E2E). |
+
+Playwright uses the installed Google Chrome via `channel: "chrome"` (present locally and on
+GitHub-hosted runners), so no bundled browser download is required. If Chrome is missing locally,
+install Chrome or switch the Playwright project channel deliberately and update this doc.
 
 Environment: `NEXT_PUBLIC_BASE_PATH` is a build-time variable. Unset: dev is empty, production
-default is `/campaign-copilot`. CI sets `/${repository name}`; an explicit empty string builds for
-root. The Playwright config/`scripts/serve-out.mjs` must exercise the real base path, not bypass it.
+default is `/campaign-copilot`. CI passes the `actions/configure-pages` `base_path` output; an
+explicit empty string builds for root. The Playwright config/`scripts/serve-out.mjs` must exercise
+the real base path, not bypass it.
 
 ## 3. Repository map
 
@@ -185,8 +189,9 @@ only through `createAgentClient`; components never call `agent.stream()` directl
   `workflow_dispatch`; deploy job only on `push` to `main`, `needs: verify`, environment
   `github-pages`, permissions `pages: write` and `id-token: write`. Top-level permissions should be
   minimal (`contents: read`); use a concurrency group to cancel superseded runs.
-- Build env in CI: `NEXT_PUBLIC_BASE_PATH=/${{ github.event.repository.name }}`. E2E must run after
-  `pnpm build` against that export. Install Playwright Chromium with deps in CI only.
+- Build env in CI: `NEXT_PUBLIC_BASE_PATH` comes from `actions/configure-pages` (`base_path`
+  output); E2E runs after `pnpm build` against that same export. Playwright uses `channel: "chrome"`
+  instead of downloading browsers.
 - `.nojekyll` must be present in `out/` (via `public/.nojekyll`). Do not add secrets to the workflow.
 - The actual deployment cannot be claimed until the repository has a GitHub remote, the workflow is
   pushed to `main`, and Pages is set to "GitHub Actions". Report that distinction honestly.
@@ -203,3 +208,21 @@ only through `createAgentClient`; components never call `agent.stream()` directl
   unit/component tests, build, and affected E2E pass; docs updated if behavior/commands changed;
   no new dependency without justification; no secrets or generated artifacts staged. If a check
   could not run, say so and why.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

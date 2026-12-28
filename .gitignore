@@ -1,0 +1,28 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# Next.js
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# tests and reports
+coverage/
+playwright-report/
+test-results/
+blob-report/
+.playwright/
+
+# env and local tooling
+.env
+.env*.local
+.DS_Store
+*.pem
+*.log
+
+# editors
+.vscode/*
+!.vscode/extensions.json
+.idea/
