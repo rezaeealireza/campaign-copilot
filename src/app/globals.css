@@ -121,6 +121,24 @@
   .rule-shadow-sm {
     box-shadow: 4px 4px 0 0 var(--rule);
   }
+
+  .dock-shadow {
+    box-shadow: 0 -10px 30px color-mix(in srgb, var(--ink) 12%, transparent);
+  }
+
+  .stream-caret {
+    animation: stream-caret-blink 1s steps(2, start) infinite;
+  }
+}
+
+@keyframes stream-caret-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

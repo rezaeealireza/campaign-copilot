@@ -94,6 +94,12 @@ describe("MockAgent drafting", () => {
 
     expect(events[0]).toEqual({ type: "run_started", goal: SHOE_GOAL });
     expect(events.some((event) => event.type === "text_delta")).toBe(true);
+    const narrative = events
+      .filter((event): event is Extract<AgentEvent, { type: "text_delta" }> => event.type === "text_delta")
+      .map((event) => event.delta)
+      .join("");
+    expect(narrative).toContain("check the work.\n\nBrief confirmed:");
+    expect(narrative).not.toContain("check the work.Brief confirmed");
     expect(events.some((event) => event.type === "run_completed")).toBe(false);
     expect(events.some((event) => event.type === "run_failed")).toBe(false);
     expect(toolEvents(events).some((event) => event.tool === "launch_campaign")).toBe(false);

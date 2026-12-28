@@ -193,15 +193,15 @@ function narrativeAfterTool(event: DraftingToolSucceededEvent): string {
   switch (event.tool) {
     case "analyze_brief": {
       const brief = event.result;
-      return `Brief confirmed: ${brief.product} in ${brief.market} with a ${formatMoney(brief.budget.amountMinor, brief.budget.currency)} budget over ${brief.durationDays} days. I'll keep the plan focused and easy to review. Next I'll define the audience.`;
+      return `Brief confirmed: ${brief.product} in ${brief.market} with a ${formatMoney(brief.budget.amountMinor, brief.budget.currency)} budget over ${brief.durationDays} days. I'll keep the plan focused and easy to review. Next I'll define the audience.\n\n`;
     }
     case "suggest_audience": {
       const audience = event.result;
-      return `Audience plan ready around ${audience.name}, with ${audience.segments.length} segments and clear targeting priorities. Next I'll split the budget across channels.`;
+      return `Audience plan ready around ${audience.name}, with ${audience.segments.length} segments and clear targeting priorities. Next I'll split the budget across channels.\n\n`;
     }
     case "plan_budget": {
       const budget = event.result;
-      return `Budget allocated across ${budget.lines.length} channels, totaling ${formatMoney(budget.totalMinor, budget.currency)}, with a clear share for each channel. Now I'll draft three ad directions.`;
+      return `Budget allocated across ${budget.lines.length} channels, totaling ${formatMoney(budget.totalMinor, budget.currency)}, with a clear share for each channel. Now I'll draft three ad directions.\n\n`;
     }
     case "draft_creatives":
       return "Three distinct ad directions are ready with different angles. Review the audience, budget, and copy — then approve, edit, or reject. Nothing launches until you approve.";
@@ -371,7 +371,7 @@ export class MockAgent implements AgentClient {
     const working: PartialCampaignDraft = {};
 
     yield* this.narrate(
-      "I'll turn your goal into a focused campaign plan. First, I'll read the brief and confirm the budget, market, and timing. I'll keep every step visible so you can check the work.",
+      "I'll turn your goal into a focused campaign plan. First, I'll read the brief and confirm the budget, market, and timing. I'll keep every step visible so you can check the work.\n\n",
       signal,
     );
 
