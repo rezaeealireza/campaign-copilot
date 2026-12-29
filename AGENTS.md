@@ -56,11 +56,12 @@ the real base path, not bypass it.
 ```text
 src/app/            layout.tsx, page.tsx, globals.css (App Router entry, metadata, theme script)
 src/components/     Presentational/feature components (PascalCase .tsx) + ui primitives
-src/hooks/          use-campaign-run.ts (stream runner/focus effects), use-theme.ts
+src/hooks/          use-campaign-run.ts (stream runner/focus effects)
 src/lib/agent/      types.ts, schemas.ts, errors.ts, mock-agent.ts, mock-fixtures.ts,
                     openai-agent.ts, sse.ts, index.ts (createAgentClient)
 src/lib/campaign/   budget.ts (minor units/format), draft-validation.ts, format.ts
 src/lib/state/      run-machine.ts, initial-state.ts, selectors.ts
+src/lib/theme.ts    theme storage key and pre-paint bootstrap script
 src/test/           Vitest setup and shared test factories
 e2e/                Playwright specs (*.spec.ts)
 scripts/            serve-out.mjs and small build/screenshot helpers

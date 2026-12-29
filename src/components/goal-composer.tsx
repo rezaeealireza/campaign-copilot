@@ -92,7 +92,7 @@ export function GoalComposer({
           }
         }}
         placeholder="Promote a new running shoe in Germany with a budget of €5,000 over two weeks."
-        className="mt-3 min-h-28 w-full resize-y rounded-sm border border-rule-strong bg-canvas px-3.5 py-3 text-sm leading-relaxed text-ink placeholder:text-ink-subtle/75 aria-invalid:border-danger"
+        className="mt-3 min-h-28 w-full resize-y rounded-sm border border-rule-strong bg-canvas px-3.5 py-3 text-sm leading-relaxed text-ink placeholder:text-ink-muted aria-invalid:border-danger"
       />
 
       {error ? (

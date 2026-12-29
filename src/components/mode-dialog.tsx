@@ -25,7 +25,7 @@ const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 const INPUT_CLASS =
-  "mt-1.5 w-full rounded-sm border border-rule-strong bg-canvas px-3 py-2.5 text-sm text-ink placeholder:text-ink-subtle/75 aria-invalid:border-danger";
+  "mt-1.5 w-full rounded-sm border border-rule-strong bg-canvas px-3 py-2.5 text-sm text-ink placeholder:text-ink-muted aria-invalid:border-danger";
 
 function ModeDialogContent({
   currentMode,

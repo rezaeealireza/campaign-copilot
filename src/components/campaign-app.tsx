@@ -86,9 +86,10 @@ export function CampaignApp({ client, sleep, fetch }: CampaignAppProps) {
       </a>
 
       <div
+        inert={settingsOpen ? true : undefined}
         className={cn(
           "flex min-h-dvh flex-col overflow-x-clip",
-          showDock && "pb-[28rem] sm:pb-80",
+          showDock && "pb-[34rem] sm:pb-[24rem]",
         )}
       >
         <header className="border-b border-rule bg-canvas/90">

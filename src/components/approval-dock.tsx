@@ -309,8 +309,10 @@ export function ApprovalDock({
 
   return (
     <div
+      role="region"
+      aria-label="Campaign decision"
       data-testid="approval-dock"
-      className="dock-shadow fixed inset-x-0 bottom-0 z-40 border-t-2 border-rule-strong bg-surface pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+      className="dock-shadow fixed inset-x-0 bottom-0 z-40 max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain border-t-2 border-rule-strong bg-surface pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
     >
       <div className="mx-auto w-full max-w-6xl px-4 sm:px-8">{content}</div>
     </div>

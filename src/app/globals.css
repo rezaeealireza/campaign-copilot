@@ -83,7 +83,13 @@
   html {
     -webkit-text-size-adjust: 100%;
     scroll-padding-top: 5rem;
-    scroll-padding-bottom: 9rem;
+    scroll-padding-bottom: 34rem;
+  }
+
+  @media (min-width: 40rem) {
+    html {
+      scroll-padding-bottom: 24rem;
+    }
   }
 
   body {
