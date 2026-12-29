@@ -1,13 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 
 import {
   createAgentClient,
   createAgentError,
   type AgentClient,
   type AgentEvent,
+  type AgentMode,
+  type AgentModeSelection,
   type AgentRequest,
+  type FetchLike,
+  type LiveModelConfig,
+  type SleepFn,
 } from "@/lib/agent";
 import { createInitialRunState } from "@/lib/state/initial-state";
 import {
@@ -19,12 +24,19 @@ import {
 import { canApprove, canRetryFailedStep, canStartOver, isDrafting } from "@/lib/state/selectors";
 
 export interface UseCampaignRunOptions {
-  /** Injectable client for tests; production constructs the Demo client once. */
+  /** Fixed client override for tests; when set, mode selections do not swap clients. */
   client?: AgentClient;
+  /** Injectable delay function for Demo-mode tests. */
+  sleep?: SleepFn;
+  /** Injectable fetch for live-adapter tests; production uses platform fetch. */
+  fetch?: FetchLike;
 }
 
 export interface CampaignRun {
   state: RunState;
+  mode: AgentMode;
+  liveConfig: LiveModelConfig | null;
+  applyModeSelection: (selection: AgentModeSelection) => void;
   setGoalInput: (value: string) => void;
   submitGoal: () => boolean;
   runExample: (goal: string) => void;
@@ -61,9 +73,22 @@ function focusElementById(id: string): void {
 }
 
 export function useCampaignRun(options: UseCampaignRunOptions = {}): CampaignRun {
-  const [client] = useState<AgentClient>(
-    () => options.client ?? createAgentClient({ mode: "mock" }),
-  );
+  const { client: injectedClient, sleep, fetch: fetchImpl } = options;
+  const [mode, setMode] = useState<AgentMode>("demo");
+  const [liveConfig, setLiveConfig] = useState<LiveModelConfig | null>(null);
+  const client = useMemo<AgentClient>(() => {
+    if (injectedClient) {
+      return injectedClient;
+    }
+    if (mode === "live" && liveConfig) {
+      return createAgentClient({
+        mode: "openai-compatible",
+        ...liveConfig,
+        fetch: fetchImpl,
+      });
+    }
+    return createAgentClient({ mode: "mock", sleep });
+  }, [fetchImpl, injectedClient, liveConfig, mode, sleep]);
   const [state, dispatch] = useReducer(runReducer, undefined, () =>
     createInitialRunState(),
   );
@@ -150,6 +175,21 @@ export function useCampaignRun(options: UseCampaignRunOptions = {}): CampaignRun
     tokenCounterRef.current += 1;
     return tokenCounterRef.current;
   }, []);
+
+  const applyModeSelection = useCallback(
+    (selection: AgentModeSelection) => {
+      abortActiveStream();
+      dispatch({ type: "RESET_WORKSPACE" });
+      if (selection.mode === "demo") {
+        setMode("demo");
+        setLiveConfig(null);
+      } else {
+        setLiveConfig(selection.config);
+        setMode("live");
+      }
+    },
+    [abortActiveStream],
+  );
 
   const setGoalInput = useCallback((value: string) => {
     dispatch({ type: "SET_GOAL_INPUT", value });
@@ -356,6 +396,9 @@ export function useCampaignRun(options: UseCampaignRunOptions = {}): CampaignRun
 
   return {
     state,
+    mode,
+    liveConfig,
+    applyModeSelection,
     setGoalInput,
     submitGoal,
     runExample,

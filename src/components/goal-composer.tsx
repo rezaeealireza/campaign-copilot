@@ -4,14 +4,21 @@ import { useId, useRef, useState } from "react";
 
 import { ArrowRightIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import type { AgentMode } from "@/lib/agent";
 
 export interface GoalComposerProps {
   value: string;
   onChange: (value: string) => void;
   onSubmit: () => void;
+  mode?: AgentMode;
 }
 
-export function GoalComposer({ value, onChange, onSubmit }: GoalComposerProps) {
+export function GoalComposer({
+  value,
+  onChange,
+  onSubmit,
+  mode = "demo",
+}: GoalComposerProps) {
   const headingId = useId();
   const hintId = useId();
   const countId = useId();
@@ -96,7 +103,9 @@ export function GoalComposer({ value, onChange, onSubmit }: GoalComposerProps) {
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-ink-subtle">
-          Demo mode: scripted responses, simulated launches.
+          {mode === "demo"
+            ? "Demo mode: scripted responses, simulated launches."
+            : "Live model: direct browser request, simulated launches."}
         </p>
         <Button type="submit" variant="primary" className="w-full sm:w-auto">
           Build my campaign

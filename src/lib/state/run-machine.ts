@@ -101,7 +101,8 @@ export type RunAction =
   | { type: "SAVE_EDITS" }
   | { type: "APPROVE"; token: number }
   | { type: "REJECT"; token: number }
-  | { type: "START_OVER" };
+  | { type: "START_OVER" }
+  | { type: "RESET_WORKSPACE" };
 
 function assertNever(value: never): never {
   throw new Error(`Unexpected value: ${String(value)}`);
@@ -788,6 +789,12 @@ export function runReducer(state: RunState, action: RunAction): RunState {
         state.status === "launching" ||
         state.status === "rejecting"
       ) {
+        return state;
+      }
+      return createInitialRunState(state.goal ?? state.goalInput);
+    }
+    case "RESET_WORKSPACE": {
+      if (state.status === "idle") {
         return state;
       }
       return createInitialRunState(state.goal ?? state.goalInput);

@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   EXAMPLE_PROMPTS,
@@ -12,8 +12,18 @@ import {
   type AgentEvent,
   type AgentRequest,
   type AgentStreamOptions,
+  type FetchLike,
 } from "@/lib/agent";
 import { zeroSleep } from "@/test/factories";
+import {
+  LIVE_TEST_CONFIG,
+  LIVE_TOOLS,
+  canonicalToolArgs,
+  makeRoundResponse,
+  makeSseResponse,
+  sseText,
+  toolCallPayloads,
+} from "@/test/live-fixtures";
 import { draftingEvents } from "@/test/state-factories";
 
 import { CampaignApp } from "./campaign-app";
@@ -672,5 +682,301 @@ describe("CampaignApp untrusted text", () => {
     expect(container.querySelector("img")).toBeNull();
     expect(container.querySelector("script")).toBeNull();
     expect(container.querySelector("[onerror]")).toBeNull();
+  });
+});
+
+interface LiveFetchCall {
+  url: string;
+  init: RequestInit;
+}
+
+function scriptedLiveFetch(factories: Array<() => Response>): {
+  fetch: FetchLike;
+  calls: LiveFetchCall[];
+} {
+  const calls: LiveFetchCall[] = [];
+  let index = 0;
+  const fetchImpl: FetchLike = async (url, init) => {
+    calls.push({ url, init });
+    const factory = factories[index];
+    index += 1;
+    if (!factory) {
+      throw new Error(`Unexpected live fetch call #${index}`);
+    }
+    return factory();
+  };
+  return { fetch: fetchImpl, calls };
+}
+
+function liveHappyFactories(draft = getCanonicalDraft("shoe-launch")) {
+  return LIVE_TOOLS.map(
+    (tool) => () =>
+      makeRoundResponse(tool, draft, {
+        content: [`Working on ${tool}. `],
+        fragmentSize: 24,
+      }),
+  );
+}
+
+async function connectLive(
+  user: ReturnType<typeof userEvent.setup>,
+  config: { baseUrl: string; model: string; apiKey: string } = LIVE_TEST_CONFIG,
+) {
+  await user.click(screen.getByRole("button", { name: "Agent mode settings" }));
+  const dialog = screen.getByRole("dialog", { name: "Agent mode" });
+  await user.click(within(dialog).getByRole("radio", { name: /Live model/i }));
+  await user.type(within(dialog).getByLabelText("Base URL"), config.baseUrl);
+  await user.type(within(dialog).getByLabelText("Model"), config.model);
+  await user.type(within(dialog).getByLabelText("API key"), config.apiKey);
+  await user.click(within(dialog).getByRole("button", { name: "Connect live model" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog", { name: "Agent mode" })).not.toBeInTheDocument(),
+  );
+  expect(screen.getByTestId("mode-badge")).toHaveTextContent("Live model");
+}
+
+function expectSecretNotPersistedOrRendered(secret: string) {
+  for (let index = 0; index < window.localStorage.length; index += 1) {
+    const key = window.localStorage.key(index) ?? "";
+    expect(key).not.toContain(secret);
+    expect(window.localStorage.getItem(key) ?? "").not.toContain(secret);
+  }
+  for (let index = 0; index < window.sessionStorage.length; index += 1) {
+    const key = window.sessionStorage.key(index) ?? "";
+    expect(key).not.toContain(secret);
+    expect(window.sessionStorage.getItem(key) ?? "").not.toContain(secret);
+  }
+  expect(document.cookie).not.toContain(secret);
+  expect(window.location.href).not.toContain(secret);
+  expect(window.location.search).not.toContain(secret);
+  expect(document.body.textContent ?? "").not.toContain(secret);
+  const hrefs = Array.from(document.querySelectorAll("[href]")).map((element) =>
+    element.getAttribute("href"),
+  );
+  expect(hrefs.join(" ")).not.toContain(secret);
+}
+
+describe("CampaignApp live mode", () => {
+  it("connects, runs the live adapter, keeps the key only in memory, and clears config on Demo", async () => {
+    const user = userEvent.setup();
+    const draft = getCanonicalDraft("shoe-launch");
+    const live = scriptedLiveFetch(liveHappyFactories(draft));
+    const consoleSpies = [
+      vi.spyOn(console, "log").mockImplementation(() => {}),
+      vi.spyOn(console, "info").mockImplementation(() => {}),
+      vi.spyOn(console, "warn").mockImplementation(() => {}),
+      vi.spyOn(console, "error").mockImplementation(() => {}),
+      vi.spyOn(console, "debug").mockImplementation(() => {}),
+    ];
+
+    render(<CampaignApp sleep={zeroSleep} fetch={live.fetch} />);
+    expect(screen.getByTestId("mode-badge")).toHaveTextContent("Demo mode");
+
+    const composer = screen.getByLabelText("Campaign goal");
+    await user.type(composer, "Promote a bookshop");
+    await connectLive(user);
+    expect(screen.getByTestId("mode-badge")).toHaveTextContent("Live model");
+    expect(screen.queryByText("Demo mode", { exact: true })).not.toBeInTheDocument();
+    expect(screen.getByText(/In-memory key\. No backend\./i)).toBeInTheDocument();
+    expect(screen.getByText(/Optional prompts for your live model/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Live model: direct browser request, simulated launches\./i),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Campaign goal")).toHaveValue("Promote a bookshop");
+    expect(live.calls).toHaveLength(0);
+    expectSecretNotPersistedOrRendered(LIVE_TEST_CONFIG.apiKey);
+
+    await user.click(screen.getByRole("button", { name: /build my campaign/i }));
+    await waitForApproval();
+
+    expect(live.calls).toHaveLength(4);
+    for (const call of live.calls) {
+      expect(call.url).toBe(`${LIVE_TEST_CONFIG.baseUrl}/chat/completions`);
+      expect(call.init.method).toBe("POST");
+      expect(call.init.headers).toMatchObject({
+        Authorization: `Bearer ${LIVE_TEST_CONFIG.apiKey}`,
+        "Content-Type": "application/json",
+      });
+    }
+    expect(screen.getByText("Aero Ridge trail running shoe")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Agent mode settings" })).toBeDisabled();
+    expectSecretNotPersistedOrRendered(LIVE_TEST_CONFIG.apiKey);
+
+    const dock = screen.getByTestId("approval-dock");
+    await user.click(within(dock).getByRole("button", { name: /approve campaign/i }));
+    const launchedHeading = await screen.findByRole("heading", {
+      name: /campaign launched — simulated/i,
+    });
+    await waitFor(() => expect(launchedHeading).toHaveFocus());
+    expect(screen.getByText("cmp_live_001")).toBeInTheDocument();
+    expect(screen.getByText(/Simulated launch — no ads were purchased/i)).toBeInTheDocument();
+    expect(live.calls).toHaveLength(4);
+    expectSecretNotPersistedOrRendered(LIVE_TEST_CONFIG.apiKey);
+
+    await user.click(
+      within(screen.getByTestId("approval-dock")).getByRole("button", { name: "Start over" }),
+    );
+    const restoredComposer = screen.getByLabelText("Campaign goal");
+    expect(restoredComposer).toHaveValue("Promote a bookshop");
+    await waitFor(() => expect(restoredComposer).toHaveFocus());
+    expect(screen.getByRole("button", { name: "Agent mode settings" })).toBeEnabled();
+    expect(screen.getByTestId("mode-badge")).toHaveTextContent("Live model");
+
+    // Live configuration remains in memory until the user switches to Demo.
+    await user.click(screen.getByRole("button", { name: "Agent mode settings" }));
+    let dialog = screen.getByRole("dialog", { name: "Agent mode" });
+    expect(within(dialog).getByRole("radio", { name: /Live model/i })).toBeChecked();
+    expect(within(dialog).getByLabelText("Base URL")).toHaveValue(LIVE_TEST_CONFIG.baseUrl);
+    expect(within(dialog).getByLabelText("Model")).toHaveValue(LIVE_TEST_CONFIG.model);
+    expect(within(dialog).getByLabelText("API key")).toHaveValue(LIVE_TEST_CONFIG.apiKey);
+    expect(within(dialog).getByLabelText("API key")).toHaveAttribute("type", "password");
+    expectSecretNotPersistedOrRendered(LIVE_TEST_CONFIG.apiKey);
+
+    await user.click(within(dialog).getByRole("radio", { name: /Demo mode/i }));
+    await user.click(within(dialog).getByRole("button", { name: "Use Demo mode" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Agent mode" })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByTestId("mode-badge")).toHaveTextContent("Demo mode");
+    expect(screen.getByText(/No key\. No backend\./i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Demo mode: scripted responses, simulated launches\./i),
+    ).toBeInTheDocument();
+
+    // Switching to Demo cleared the live config and key from memory.
+    await user.click(screen.getByRole("button", { name: "Agent mode settings" }));
+    dialog = screen.getByRole("dialog", { name: "Agent mode" });
+    expect(within(dialog).getByRole("radio", { name: /Demo mode/i })).toBeChecked();
+    await user.click(within(dialog).getByRole("radio", { name: /Live model/i }));
+    expect(within(dialog).getByLabelText("Base URL")).toHaveValue("");
+    expect(within(dialog).getByLabelText("Model")).toHaveValue("");
+    expect(within(dialog).getByLabelText("API key")).toHaveValue("");
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+    // Demo runs again through MockAgent without touching fetch.
+    await startExample(user, /New product launch/i);
+    await waitForApproval();
+    expect(live.calls).toHaveLength(4);
+    expect(screen.getByTestId("mode-badge")).toHaveTextContent("Demo mode");
+    expectSecretNotPersistedOrRendered(LIVE_TEST_CONFIG.apiKey);
+
+    for (const spy of consoleSpies) {
+      expect(spy).not.toHaveBeenCalled();
+    }
+  });
+
+  it("returns to Demo mode on a fresh mount without restoring live config", async () => {
+    const user = userEvent.setup();
+    const live = scriptedLiveFetch(liveHappyFactories());
+    const first = render(<CampaignApp sleep={zeroSleep} fetch={live.fetch} />);
+    await connectLive(user);
+    expect(screen.getByTestId("mode-badge")).toHaveTextContent("Live model");
+    expectSecretNotPersistedOrRendered(LIVE_TEST_CONFIG.apiKey);
+    first.unmount();
+
+    render(<CampaignApp sleep={zeroSleep} fetch={live.fetch} />);
+    expect(screen.getByTestId("mode-badge")).toHaveTextContent("Demo mode");
+    await user.click(screen.getByRole("button", { name: "Agent mode settings" }));
+    const dialog = screen.getByRole("dialog", { name: "Agent mode" });
+    expect(within(dialog).getByRole("radio", { name: /Demo mode/i })).toBeChecked();
+    await user.click(within(dialog).getByRole("radio", { name: /Live model/i }));
+    expect(within(dialog).getByLabelText("Base URL")).toHaveValue("");
+    expect(within(dialog).getByLabelText("Model")).toHaveValue("");
+    expect(within(dialog).getByLabelText("API key")).toHaveValue("");
+    expectSecretNotPersistedOrRendered(LIVE_TEST_CONFIG.apiKey);
+  });
+
+  it("surfaces sanitized live errors without leaking the key and allows recovery", async () => {
+    const user = userEvent.setup();
+    const consoleSpies = [
+      vi.spyOn(console, "log").mockImplementation(() => {}),
+      vi.spyOn(console, "warn").mockImplementation(() => {}),
+      vi.spyOn(console, "error").mockImplementation(() => {}),
+    ];
+    const rawProviderBody = `provider detail with ${LIVE_TEST_CONFIG.apiKey}`;
+    const live = scriptedLiveFetch([() => new Response(rawProviderBody, { status: 401 })]);
+
+    render(<CampaignApp sleep={zeroSleep} fetch={live.fetch} />);
+    await connectLive(user);
+    const composer = screen.getByLabelText("Campaign goal");
+    await user.type(composer, "Promote a bookshop");
+    await user.click(screen.getByRole("button", { name: /build my campaign/i }));
+
+    const errorHeading = await screen.findByRole("heading", {
+      name: /analyzing brief could not finish/i,
+    });
+    expect(errorHeading).toBeInTheDocument();
+    const statusPanel = screen.getByTestId("run-status-panel");
+    expect(
+      within(statusPanel).getByText(
+        "The API key was rejected. Check the key and live model settings.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(rawProviderBody)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /retry step/i })).not.toBeInTheDocument();
+    expect(live.calls).toHaveLength(1);
+    expectSecretNotPersistedOrRendered(LIVE_TEST_CONFIG.apiKey);
+    expectSecretNotPersistedOrRendered(rawProviderBody);
+    for (const spy of consoleSpies) {
+      expect(JSON.stringify(spy.mock.calls)).not.toContain(LIVE_TEST_CONFIG.apiKey);
+    }
+
+    await user.click(within(statusPanel).getByRole("button", { name: "Start over" }));
+    const restoredComposer = screen.getByLabelText("Campaign goal");
+    expect(restoredComposer).toHaveValue("Promote a bookshop");
+    await waitFor(() => expect(restoredComposer).toHaveFocus());
+    expect(screen.getByRole("button", { name: "Agent mode settings" })).toBeEnabled();
+    expect(screen.getByTestId("mode-badge")).toHaveTextContent("Live model");
+  });
+
+  it("retries a failed live tool in place and resumes the remaining pipeline", async () => {
+    const user = userEvent.setup();
+    const draft = getCanonicalDraft("shoe-launch");
+    const invalidFirstResponse = () =>
+      makeSseResponse(
+        sseText(toolCallPayloads("analyze_brief", canonicalToolArgs("analyze_brief", draft).slice(0, 20))),
+      );
+    const live = scriptedLiveFetch([invalidFirstResponse, ...liveHappyFactories(draft)]);
+
+    render(<CampaignApp sleep={zeroSleep} fetch={live.fetch} />);
+    await connectLive(user);
+    await startExample(user, /New product launch/i);
+
+    const failedHeading = await screen.findByRole("heading", {
+      name: /analyzing brief could not finish/i,
+    });
+    expect(failedHeading).toBeInTheDocument();
+    expect(screen.queryByText("Aero Ridge trail running shoe")).not.toBeInTheDocument();
+    const statusPanel = screen.getByTestId("run-status-panel");
+    const retryButton = within(statusPanel).getByRole("button", { name: /retry step/i });
+    await waitFor(() => expect(retryButton).toHaveFocus());
+    expect(
+      within(statusPanel).getByText(
+        "The model returned invalid tool data. Retry this step to continue.",
+      ),
+    ).toBeInTheDocument();
+    expect(live.calls).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Agent mode settings" })).toBeDisabled();
+
+    await user.click(retryButton);
+    await waitForApproval();
+
+    expect(live.calls).toHaveLength(5);
+    expect(screen.getByText("Aero Ridge trail running shoe")).toBeInTheDocument();
+    const toolList = screen.getByRole("list", { name: "Tool steps" });
+    expect(within(toolList).getAllByRole("heading", { name: "Analyzing brief" })).toHaveLength(1);
+    expect(
+      within(toolList).getByRole("heading", { name: "Analyzing brief" }).closest("li"),
+    ).toHaveTextContent("Done");
+    expect(live.calls.map((call) => JSON.parse(String(call.init.body)).tool_choice)).toEqual(
+      [
+        "analyze_brief",
+        "analyze_brief",
+        "suggest_audience",
+        "plan_budget",
+        "draft_creatives",
+      ].map((name) => ({ type: "function", function: { name } })),
+    );
+    expectSecretNotPersistedOrRendered(LIVE_TEST_CONFIG.apiKey);
   });
 });

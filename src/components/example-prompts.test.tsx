@@ -31,4 +31,17 @@ describe("ExamplePrompts", () => {
     );
     expect(onSelect).toHaveBeenCalledTimes(1);
   });
+
+  it("labels prompts as optional live examples without Demo or error claims", () => {
+    render(<ExamplePrompts onSelect={vi.fn()} mode="live" />);
+
+    expect(screen.getByText("Optional prompts for your live model")).toBeInTheDocument();
+    const buttons = screen.getAllByRole("button");
+    expect(buttons).toHaveLength(3);
+    expect(buttons[0]).toHaveTextContent("New product launch");
+    expect(buttons[2]).toHaveTextContent("Weekend workshops");
+    expect(buttons[2]).not.toHaveTextContent(/demo|error/i);
+    expect(screen.getAllByText("Example prompt")).toHaveLength(3);
+    expect(screen.queryByText("Error + retry demo")).not.toBeInTheDocument();
+  });
 });

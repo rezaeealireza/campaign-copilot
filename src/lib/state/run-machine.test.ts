@@ -630,4 +630,34 @@ describe("stop, retry and staleness guards", () => {
       ]),
     ).toBe(initial);
   });
+
+  it("resets any workspace state to idle while preserving the goal on mode changes", () => {
+    const typedIdle = runReducer(createInitialRunState(), {
+      type: "SET_GOAL_INPUT",
+      value: SHOE_GOAL,
+    });
+    expect(runReducer(typedIdle, { type: "RESET_WORKSPACE" })).toBe(typedIdle);
+
+    const running = startRun(SHOE_GOAL);
+    const draft = getCanonicalDraft("shoe-launch");
+    const awaiting = applyEvents(running, 1, [
+      ...draftingEvents(draft),
+      { type: "approval_required", proposal: createProposal(draft) },
+    ]);
+    const failed = applyEvents(startRun(), 1, stepFailedEvents(draft));
+
+    for (const state of [running, awaiting, failed]) {
+      const reset = runReducer(state, { type: "RESET_WORKSPACE" });
+      expect(reset).toEqual(createInitialRunState(state.goal ?? state.goalInput));
+      expect(reset.status).toBe("idle");
+      expect(reset.goalInput).toBe(state.goal);
+      expect(reset.messages).toEqual([]);
+      expect(reset.steps).toEqual([]);
+      expect(reset.draft).toEqual({});
+      expect(reset.proposal).toBeNull();
+      expect(reset.streamToken).toBeNull();
+      expect(reset.error).toBeNull();
+      expect(reset.failedStep).toBeNull();
+    }
+  });
 });

@@ -13,7 +13,12 @@ import { RunAnnouncer } from "@/components/run-announcer";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { useCampaignRun } from "@/hooks/use-campaign-run";
-import type { AgentClient } from "@/lib/agent";
+import type {
+  AgentClient,
+  AgentModeSelection,
+  FetchLike,
+  SleepFn,
+} from "@/lib/agent";
 import { cn } from "@/lib/cn";
 
 const OVERVIEW_STEPS = [
@@ -46,16 +51,29 @@ const OVERVIEW_STEPS = [
 ] as const;
 
 export interface CampaignAppProps {
-  /** Test seam: inject a zero-delay or scripted client without changing production defaults. */
+  /** Test seam: fixed client override (a zero-delay or scripted client). */
   client?: AgentClient;
+  /** Test seam: zero-delay MockAgent pacing when no fixed client is injected. */
+  sleep?: SleepFn;
+  /** Test seam: scripted fetch for the live adapter; production uses platform fetch. */
+  fetch?: FetchLike;
 }
 
-export function CampaignApp({ client }: CampaignAppProps) {
-  const run = useCampaignRun(client ? { client } : undefined);
+export function CampaignApp({ client, sleep, fetch }: CampaignAppProps) {
+  const run = useCampaignRun({ client, sleep, fetch });
   const [settingsOpen, setSettingsOpen] = useState(false);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
+  const applyModeSelection = run.applyModeSelection;
+  const applySettings = useCallback(
+    (selection: AgentModeSelection) => {
+      applyModeSelection(selection);
+      setSettingsOpen(false);
+    },
+    [applyModeSelection],
+  );
 
   const isIdle = run.state.status === "idle";
+  const isLive = run.mode === "live";
   const showDock = shouldShowApprovalDock(run.state.status);
 
   return (
@@ -87,9 +105,12 @@ export function CampaignApp({ client }: CampaignAppProps) {
             </a>
 
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
-              <span className="inline-flex h-7 items-center gap-1 rounded-full border border-rule bg-surface px-2 font-mono text-[9px] tracking-[0.08em] whitespace-nowrap text-ink-muted uppercase sm:h-8 sm:gap-2 sm:px-3 sm:text-[11px] sm:tracking-[0.14em]">
+              <span
+                data-testid="mode-badge"
+                className="inline-flex h-7 items-center gap-1 rounded-full border border-rule bg-surface px-2 font-mono text-[9px] tracking-[0.08em] whitespace-nowrap text-ink-muted uppercase sm:h-8 sm:gap-2 sm:px-3 sm:text-[11px] sm:tracking-[0.14em]"
+              >
                 <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />
-                Demo mode
+                {isLive ? "Live model" : "Demo mode"}
               </span>
               <Button
                 variant="ghost"
@@ -125,7 +146,7 @@ export function CampaignApp({ client }: CampaignAppProps) {
                 <div className="mx-auto grid w-full max-w-6xl gap-10 px-5 py-10 sm:px-8 sm:py-16 lg:grid-cols-[1.05fr_0.95fr] lg:items-start lg:gap-14 lg:py-20">
                   <div>
                     <p className="font-mono text-xs font-medium uppercase tracking-[0.2em] text-accent">
-                      AI campaign workspace · Demo
+                      AI campaign workspace · {isLive ? "Live model" : "Demo"}
                     </p>
                     <h1 className="mt-5 max-w-[13ch] font-display text-[2.65rem] leading-[0.98] font-semibold tracking-[-0.035em] text-balance text-ink sm:text-6xl lg:text-7xl">
                       From a plain goal to a{" "}
@@ -143,7 +164,7 @@ export function CampaignApp({ client }: CampaignAppProps) {
                           Setup
                         </dt>
                         <dd className="mt-1 text-sm font-medium text-ink">
-                          No key. No backend.
+                          {isLive ? "In-memory key. No backend." : "No key. No backend."}
                         </dd>
                       </div>
                       <div>
@@ -159,7 +180,7 @@ export function CampaignApp({ client }: CampaignAppProps) {
                           Launch
                         </dt>
                         <dd className="mt-1 text-sm font-medium text-ink">
-                          Simulated in Demo mode.
+                          {isLive ? "Simulated in both modes." : "Simulated in Demo mode."}
                         </dd>
                       </div>
                     </dl>
@@ -172,8 +193,9 @@ export function CampaignApp({ client }: CampaignAppProps) {
                       onSubmit={() => {
                         run.submitGoal();
                       }}
+                      mode={run.mode}
                     />
-                    <ExamplePrompts onSelect={run.runExample} />
+                    <ExamplePrompts onSelect={run.runExample} mode={run.mode} />
                   </div>
                 </div>
               </section>
@@ -247,13 +269,19 @@ export function CampaignApp({ client }: CampaignAppProps) {
               fictional; launches are simulated.
             </p>
             <p className="font-mono tracking-[0.08em] uppercase">
-              Demo mode · No backend
+              {isLive ? "Live model · Simulated launches" : "Demo mode · No backend"}
             </p>
           </div>
         </footer>
       </div>
 
-      <ModeDialog open={settingsOpen} onClose={closeSettings} />
+      <ModeDialog
+        open={settingsOpen}
+        currentMode={run.mode}
+        currentLiveConfig={run.liveConfig}
+        onClose={closeSettings}
+        onApply={applySettings}
+      />
 
       {!isIdle ? (
         <ApprovalDock

@@ -78,4 +78,19 @@ describe("GoalComposer", () => {
     expect(textarea).toHaveFocus();
     expect(onSubmit).not.toHaveBeenCalled();
   });
+
+  it("describes the active agent mode honestly", () => {
+    const { rerender } = render(
+      <GoalComposer value="" onChange={() => {}} onSubmit={() => {}} />,
+    );
+    expect(
+      screen.getByText("Demo mode: scripted responses, simulated launches."),
+    ).toBeInTheDocument();
+
+    rerender(<GoalComposer value="" onChange={() => {}} onSubmit={() => {}} mode="live" />);
+    expect(
+      screen.getByText("Live model: direct browser request, simulated launches."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Demo mode: scripted/i)).not.toBeInTheDocument();
+  });
 });

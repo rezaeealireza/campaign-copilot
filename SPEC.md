@@ -189,8 +189,8 @@ Canonical prompts (exact copy in UI and tests):
   responses are scripted and launches are simulated. Works offline after page load.
 - **Live model (optional, Phase 5):** opened from an accessible settings dialog while idle. Fields:
   mode radio (Demo / Live), Base URL, Model, API key (password field with show/hide, no
-  autocomplete). Requires HTTPS URL (HTTP allowed only for `localhost`/`127.0.0.1`), non-empty model
-  and key. Inline warning: the key stays in this tab's memory only, is sent directly to the entered
+  autocomplete). Requires HTTPS URL (HTTP allowed only for `localhost`/`127.0.0.1`), no embedded
+  credentials, query string, or fragment, and non-empty model and key. Inline warning: the key stays in this tab's memory only, is sent directly to the entered
   endpoint, and is never stored by the app; providers must allow browser CORS. Connecting validates
   and stores config in React memory only. Switching to Demo clears live config and key. Reloading
   returns to Demo mode. Mode/settings changes reset the workspace to idle. The single workspace mode
@@ -459,7 +459,7 @@ export type AgentEvent =
   401/403 → `AUTH_FAILED`, 429 → `RATE_LIMITED`, other non-2xx → `BAD_REQUEST`/`UNKNOWN`, all with
   safe non-sensitive messages. AbortSignal cancels the fetch/reader.
 - Required limits: base URL must be `https:` (or `http:` on localhost/127.0.0.1), no embedded
-  credentials; API key/model non-empty. Document that providers must support SSE streaming, function
+  credentials, query string, or fragment; API key/model non-empty. Document that providers must support SSE streaming, function
   tool calling with named `tool_choice`, and browser CORS. Approval decisions (`approve`/`reject`)
   are enforced locally and deterministically by the adapter — it does not ask the model to decide
   whether to launch. Launch remains simulated and labelled.
