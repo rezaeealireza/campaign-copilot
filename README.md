@@ -4,7 +4,7 @@ An editorial campaign workspace demo: describe a goal in plain language, watch a
 
 Built as a static-exported Next.js app for GitHub Pages. The default **Demo mode** runs entirely offline in the browser with deterministic scripted responses. An optional **Live model** mode calls a user-supplied OpenAI-compatible endpoint directly from the browser, keeping the API key in memory only.
 
-**Live demo:** https://YOUR_USERNAME.github.io/campaign-copilot/  
+**Live demo:** https://rezaeealireza.github.io/campaign-copilot/  
 _(Replace `YOUR_USERNAME` after the repository owner enables GitHub Pages and pushes `main`.)_
 
 ![Campaign Copilot idle view](./docs/screenshot.png)
