@@ -145,7 +145,7 @@ Playwright uses the locally installed Google Chrome (`channel: "chrome"`) rather
 
 - **Verify job:** checkout, pnpm + Node from `.nvmrc` with cache, `pnpm install --frozen-lockfile`, lint, typecheck, unit/component tests, `configure-pages`, build with the Pages base path, then Playwright E2E against that export. `verify` runs with read-only `contents` permission, no persisted checkout credentials, and a job timeout.
 - **Deploy job:** runs only on `push` to `main`, depends on `verify`, and has `pages: write` + `id-token: write` in the `github-pages` environment. It uploads `out/` (including `.nojekyll`) and deploys with the official Pages actions. Failed or cancelled verification never deploys.
-- **One-time owner setup:** in GitHub, open **Settings → Pages → Build and deployment** and set **Source = GitHub Actions**, then push `main`. No secrets are required. The deploy job has not been exercised from this local workspace; it requires a GitHub remote and Pages enabled.
+- **One-time owner setup:** in GitHub, open **Settings → Pages → Build and deployment** and set **Source = GitHub Actions**, then push `main`. No secrets are required.
 - **Workflow actions:** `actions/checkout@v7`, `pnpm/action-setup@v6`, `actions/setup-node@v7`, `actions/configure-pages@v6`, `actions/upload-pages-artifact@v5`, and `actions/deploy-pages@v5`.
 
 For a root deployment instead of a project site, build with `NEXT_PUBLIC_BASE_PATH=""` and adjust the workflow/base URL accordingly.
