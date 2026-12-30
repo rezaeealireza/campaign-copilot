@@ -165,7 +165,21 @@ I used [agent and model] and worked in phases: spec first, then setup,
 agent logic, UI, live model adapter and tests. I reviewed each phase
 before committing.
 
-- **What I asked for:** [the rules that mattered most]
-- **Where the agent got it wrong:** [one real example]
-- **How I caught and fixed it:** [test, review or manual check]
-- **What I decided myself:** [one or two decisions and why]
+### What I asked for
+
+- A **static-only** Next.js app with no backend, API routes, or secret requirements. Demo mode had to work offline, live API keys had to stay in React memory only, model output had to be treated as untrusted text validated with Zod, and no launch could happen without an explicit human **Approve** action.
+- Work **phase by phase**, run the real checks at every gate, never weaken tests to get a green result, and meet the accessibility/responsive bar: WCAG AA, keyboard and focus management, axe scans, and no horizontal overflow at 360px.
+
+### Where the agent got it wrong
+
+- The first fixed approval dock looked right visually but missed accessibility and edge-state details. Axe flagged content outside landmarks on the approval, editing, and launched views, and at 360px the tallest dock states (invalid editing and launched) could overlap the page because the reserved bottom space was too small for the dock's actual height.
+
+### How I caught and fixed it
+
+- I caught it with automated axe scans and Playwright responsive checks covering dock clearance at 360/768/1024/1440 in both themes. I fixed it by making the dock a labelled `region`, capping its height with internal scrolling, increasing the page's bottom padding and `scroll-padding-bottom`, making background content `inert` behind the mode dialog, and improving placeholder contrast.
+- I added those checks as regression tests and re-ran `pnpm verify`: 25 Vitest files / 212 tests and 12 Playwright E2E tests passed, along with lint, typecheck, and the static build.
+
+### What I decided myself
+
+- I chose a **static GitHub Pages deployment with Demo mode as the default** and deterministic fixtures, plus an optional browser-direct live adapter, instead of adding a backend or proxy. That keeps the demo runnable offline without secrets, at the cost of requiring provider CORS support for live mode.
+- I kept the launch step **simulated-only and strictly approval-gated**: editing creates a new revision, rejecting, stopping, or errors never launch, and the UI always labels simulated results honestly. I also kept dependencies minimal beyond Next.js, React, and Zod, and used Playwright with axe and the installed Chrome instead of bundling browsers.
