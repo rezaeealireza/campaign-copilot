@@ -161,9 +161,9 @@ For a root deployment instead of a project site, build with `NEXT_PUBLIC_BASE_PA
 - **No real brands or logos.** Fixtures and examples are fictional.
 
 ## How I worked with AI
-I used [agent and model] and worked in phases: spec first, then setup,
+I used DeepSeek V4.1 and worked in phases: spec first, then setup,
 agent logic, UI, live model adapter and tests. I reviewed each phase
-before committing.
+before committing. I wanted to test out the new model by DeepSeek so I can use it in my vibe-coding flow.
 
 ### What I asked for
 
