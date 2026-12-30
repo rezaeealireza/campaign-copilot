@@ -161,4 +161,11 @@ For a root deployment instead of a project site, build with `NEXT_PUBLIC_BASE_PA
 - **No real brands or logos.** Fixtures and examples are fictional.
 
 ## How I worked with AI
+I used [agent and model] and worked in phases: spec first, then setup,
+agent logic, UI, live model adapter and tests. I reviewed each phase
+before committing.
 
+- **What I asked for:** [the rules that mattered most]
+- **Where the agent got it wrong:** [one real example]
+- **How I caught and fixed it:** [test, review or manual check]
+- **What I decided myself:** [one or two decisions and why]
